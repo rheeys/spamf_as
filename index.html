@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>나이브 베이즈 스팸 필터 실습</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0d0d14;color:#e8e8f0;font-family:system-ui,sans-serif;font-size:14px}
+.wrap{max-width:960px;margin:0 auto;padding:20px 14px 60px}
+h2{font-size:18px;font-weight:700;margin-bottom:10px;color:#fff}
+.sub{color:#94a3b8;font-size:13px;margin-bottom:16px;line-height:1.65}
+.card{background:#16161f;border:1px solid #2a2a3e;border-radius:11px;padding:16px;margin-bottom:12px}
+.info{border-left:3px solid #3b82f6;background:#0f1520;padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;color:#94a3b8;line-height:1.7;margin-bottom:14px}
+.warn{border-left:3px solid #f97316;background:rgba(249,115,22,.08);padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;color:#fb923c;line-height:1.7;margin-bottom:14px}
+.step{display:none}.step.on{display:block}
+.nav-row{display:flex;gap:6px;margin-bottom:20px;flex-wrap:wrap}
+.nbtn{padding:8px 14px;border-radius:7px;border:none;font-size:12px;font-weight:700;cursor:pointer;background:#1e1e2e;color:#555}
+.nbtn.on{background:rgba(229,9,20,.15);color:#ff4d57;border:1px solid #ff4d57}
+.nbtn.done{color:#94a3b8}
+.btn{padding:9px 20px;border-radius:8px;border:none;font-size:13px;font-weight:700;cursor:pointer}
+.red{background:#e50914;color:#fff}
+.blue{background:#3b82f6;color:#fff}
+.gray{background:#1e1e2e;color:#94a3b8;border:1px solid #3a3a55}
+.brow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+.email-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.ecard{border-radius:10px;padding:14px;border:1px solid #2a2a3e;background:#16161f}
+.enum{font-size:10px;color:#444;font-family:monospace;margin-bottom:5px}
+.esubj{font-size:13px;font-weight:700;color:#fff;margin-bottom:7px}
+.ebody{font-size:12px;color:#94a3b8;line-height:1.75;margin-bottom:10px}
+.lbtns{display:flex;gap:5px}
+.lbtn{flex:1;padding:6px 4px;border-radius:7px;border:1px solid #3a3a55;background:transparent;font-size:11px;font-weight:700;cursor:pointer;color:#666;text-align:center;transition:all .15s}
+.lbtn.spam{background:rgba(239,68,68,.15);border-color:#ef4444;color:#ef4444}
+.lbtn.ham{background:rgba(34,197,94,.12);border-color:#22c55e;color:#22c55e}
+.lbtn.unk{background:rgba(234,179,8,.1);border-color:#eab308;color:#eab308}
+.wcloud{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+.wtoken{position:relative;padding:8px 14px;border-radius:8px;border:1px solid #2a2a3e;background:#1e1e2e;cursor:pointer;font-size:14px;font-weight:600;color:#94a3b8;transition:all .15s;user-select:none}
+.wtoken:hover{border-color:#555;color:#fff;transform:translateY(-1px)}
+.wtoken.sel{background:rgba(229,9,20,.15);border-color:#ff4d57;color:#ff4d57}
+.wchk{display:none;position:absolute;top:-5px;right:-5px;width:16px;height:16px;border-radius:50%;font-size:9px;font-weight:700;align-items:center;justify-content:center;background:#ff4d57;color:#fff}
+.wtoken.sel .wchk{display:flex}
+.sp{display:flex;gap:6px;flex-wrap:wrap;min-height:36px;padding:8px 12px;background:#111;border-radius:8px;border:1px solid #2a2a3e;margin-bottom:10px}
+.sp-tag{padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;background:rgba(229,9,20,.15);border:1px solid #ff4d57;color:#ff4d57}
+.bar{width:55px;height:4px;background:#2a2a3e;border-radius:2px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:5px}
+.bf{height:100%;border-radius:2px}
+.pv{font-family:monospace;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#1e1e2e;padding:8px 12px;text-align:left;font-size:10px;color:#475569;border-bottom:1px solid #2a2a3e;white-space:nowrap;letter-spacing:1px;text-transform:uppercase}
+td{padding:8px 12px;border-bottom:1px solid #1e1e2e;vertical-align:middle}
+.bs{display:inline-block;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;background:rgba(239,68,68,.15);color:#ef4444}
+.bh{display:inline-block;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;background:rgba(34,197,94,.12);color:#22c55e}
+.wtag{display:inline-block;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:600;margin:1px;background:#1e1e2e;border:1px solid #3a3a55;color:#94a3b8}
+.tbadge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;background:rgba(229,9,20,.15);border:1px solid #ff4d57;color:#ff4d57;margin-right:8px}
+.rbox{padding:10px 14px;border-radius:9px;background:#1e1e2e;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.rnum{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;background:#2a2a3e;color:#fff}
+.rnum.cur{background:#e50914}
+.up{color:#22c55e;font-weight:700}
+.dn{color:#ef4444;font-weight:700}
+.eq{color:#94a3b8}
+.team-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.tbtn{padding:14px 8px;border-radius:10px;border:2px solid #2a2a3e;background:#16161f;cursor:pointer;text-align:center;font-size:15px;font-weight:700;color:#94a3b8;transition:all .15s}
+.tbtn:hover{border-color:#ff4d57;color:#ff4d57;background:rgba(229,9,20,.08)}
+.tbtn.sel{border-color:#ff4d57;background:rgba(229,9,20,.15);color:#ff4d57}
+.cmp-tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:700px}
+.cmp-tbl th{background:#1e1e2e;padding:10px 12px;text-align:center;font-size:11px;color:#475569;border-bottom:2px solid #2a2a3e;border-right:1px solid #2a2a3e}
+.cmp-tbl td{padding:10px 12px;border-bottom:1px solid #1e1e2e;border-right:1px solid #1e1e2e;text-align:center;vertical-align:middle}
+.cmp-tbl td:first-child{text-align:left}
+.loading{text-align:center;padding:40px;color:#475569}
+@media(max-width:600px){.email-grid{grid-template-columns:1fr}.team-grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="nav-row" id="nav"></div>
+<div class="step on" id="s0">
+<div style="text-align:center;padding:24px 0 16px">
+<div style="display:inline-block;padding:3px 12px;border:1px solid #e50914;border-radius:20px;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#ff4d57;margin-bottom:14px">AI 수업 실습</div>
+<h1 style="font-size:28px;font-weight:900;margin-bottom:10px;line-height:1.3">나이브 베이즈<br>스팸 필터 실습</h1>
+<p class="sub" style="max-width:460px;margin:0 auto 24px">이메일을 읽고 레이블과 키워드를 팀이 직접 결정합니다.<br>확률을 확인하고 키워드를 수정하면서 최고 성능을 찾아보세요!</p>
+</div>
+<div class="card" style="max-width:540px;margin:0 auto">
+<div style="font-weight:700;color:#fff;margin-bottom:14px">우리 팀 번호를 선택하세요</div>
+<div class="team-grid" id="teamGrid"></div>
+<div style="display:flex;gap:8px;align-items:center;margin-bottom:14px">
+<input type="text" id="customName" placeholder="직접 입력 (예: 특별팀)" style="background:#1e1e2e;border:1px solid #3a3a55;border-radius:7px;padding:8px 12px;color:#e8e8f0;font-family:inherit;font-size:13px;flex:1;outline:none">
+<button class="btn gray" onclick="confirmCustom()">확인</button>
+</div>
+<div style="text-align:center">
+<button class="btn red" id="startBtn" onclick="startApp()" disabled style="opacity:.35">시작하기 &rarr;</button>
+</div>
+</div>
+<div style="text-align:center;margin-top:16px">
+<button class="btn blue" onclick="goStep(6)">📊 전체 팀 결과 보기</button>
+</div>
+</div>
+<div class="step" id="s1">
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+<span class="tbadge" id="badge1"></span>
+<h2 style="margin:0">이메일 읽기 &amp; 분류</h2>
+<div style="margin-left:auto;font-size:13px;color:#94a3b8">분류 완료: <span id="lcnt" style="color:#ff4d57;font-weight:700">0</span>/10</div>
+</div>
+<div class="sub">팀원들과 함께 읽고 스팸 / 정상 / 모르겠음을 결정하세요.</div>
+<div class="warn">레이블은 이 단계에서만 설정합니다. 신중하게 결정하세요!</div>
+<div class="email-grid">
+<div class="ecard" id="ec_E01"><div class="enum">E01</div><div class="esubj">📧 특별 할인! 지금 신청하면 경품 증정</div><div class="ebody">안녕하세요! 이번 주말까지만 진행되는 특별 행사입니다. 지금 신청하시면 경품을 드립니다. 서두르세요!</div><div class="lbtns"><button class="lbtn" id="lb_E01_spam" onclick="setLabel('E01','spam')">📛 스팸</button><button class="lbtn" id="lb_E01_ham"  onclick="setLabel('E01','ham')">✅ 정상</button><button class="lbtn" id="lb_E01_unk"  onclick="setLabel('E01','unk')">❓ 모르겠음</button></div></div>
+<div class="ecard" id="ec_E02"><div class="enum">E02</div><div class="esubj">📧 방과후 무료 강좌 신청 안내</div><div class="ebody">이번 학기 방과후 무료 특별 강좌 신청을 받습니다. 관심 있는 학생은 금요일까지 신청해 주세요.</div><div class="lbtns"><button class="lbtn" id="lb_E02_spam" onclick="setLabel('E02','spam')">📛 스팸</button><button class="lbtn" id="lb_E02_ham"  onclick="setLabel('E02','ham')">✅ 정상</button><button class="lbtn" id="lb_E02_unk"  onclick="setLabel('E02','unk')">❓ 모르겠음</button></div></div>
+<div class="ecard" id="ec_E03"><div class="enum">E03</div><div class="esubj">📧 이벤트 당첨! 지금 클릭하세요</div><div class="ebody">고객님께서 이벤트 경품 당첨자로 선정되셨습니다. 당첨 확인을 위해 지금 클릭하여 정보를 입력해 주세요.</div><div class="lbtns"><button class="lbtn" id="lb_E03_spam" onclick="setLabel('E03','spam')">📛 스팸</button><button class="lbtn" id="lb_E03_ham"  onclick="setLabel('E03','ham')">✅ 정상</button><button class="lbtn" id="lb_E03_unk"  onclick="setLabel('E03','unk')">❓ 모르겠음</button></div></div>
+<div class="ecard" id="ec_E04"><div class="enum">E04</div><div class="esubj">📧 수학여행 비용 납부 안내</div><div class="ebody">수학여행 비용 납부 기한이 다가왔습니다. 이번 주 금요일까지 납부해 주시기 바랍니다.</div><div class="lbtns"><button class="lbtn" id="lb_E04_spam" onclick="setLabel('E04','spam')">📛 스팸</button><button class="lbtn" id="lb_E04_ham"  onclick="setLabel('E04','ham')">✅ 정상</button><button class="lbtn" id="lb_E04_unk"  onclick="setLabel('E04','unk')">❓ 모르겠음</button></div></div>
+<div class="ecard" id="ec_E05"><div class="enum">E05</div><div class="esubj">📧 오늘만 무료! 지금 바로 신청</div><div class="ebody">오늘 하루만 무료로 제공되는 서비스입니다. 지금 바로 신청하시면 할인 혜택도 함께 드립니다.</div><div class="lbtns"><button class="lbtn" id="lb_E05_spam" onclick="setLabel('E05','spam')">📛 스팸</button><button class="lbtn" id="lb_E05_ham"  onclick="setLabel('E05','ham')">✅ 정상</button><button class="lbtn" id="lb_E05_unk"  onclick="setLabel('E05','unk')">❓ 모르겠음</button></div></div>
+<div class="ecard" id="ec_E06"><div class="enum">E06</div><div class="esubj">📧 학교 이벤트 행사 일정 공지</div><div class="ebody">이번 달 학교 이벤트 및 행사 일정을 안내합니다. 체육대회는 다음 주 화요일 진행 예정입니다.</div><div class="lbtns"><button class="lbtn" id="lb_E06_spam" onclick="setLabel('E06','spam')">📛 스팸</button><button class="lbtn" id="lb_E06_ham"  onclick="setLabel('E06','ham')">✅ 정상</button><button class="lbtn" id="lb_E06_unk"  onclick="setLabel('E06','unk')">❓ 모르겠음</button></div></div>
+<div class="ecard" id="ec_E07"><div class="enum">E07</div><div class="esubj">📧 100만원 경품 당첨 확인</div><div class="ebody">축하합니다! 귀하가 경품 행사 당첨자로 선정되셨습니다. 지금 클릭하여 당첨 확인을 해주세요.</div><div class="lbtns"><button class="lbtn" id="lb_E07_spam" onclick="setLabel('E07','spam')">📛 스팸</button><button class="lbtn" id="lb_E07_ham"  onclick="setLabel('E07','ham')">✅ 정상</button><button class="lbtn" id="lb_E07_unk"  onclick="setLabel('E07','unk')">❓ 모르겠음</button></div></div>
+<div class="ecard" id="ec_E08"><div class="enum">E08</div><div class="esubj">📧 동아리 신청 마감 안내</div><div class="ebody">2학기 동아리 신청이 이번 주 금요일 마감됩니다. 신청서를 담임 선생님께 제출해 주세요.</div><div class="lbtns"><button class="lbtn" id="lb_E08_spam" onclick="setLabel('E08','spam')">📛 스팸</button><button class="lbtn" id="lb_E08_ham"  onclick="setLabel('E08','ham')">✅ 정상</button><button class="lbtn" id="lb_E08_unk"  onclick="setLabel('E08','unk')">❓ 모르겠음</button></div></div>
+<div class="ecard" id="ec_E09"><div class="enum">E09</div><div class="esubj">📧 무료 상담 신청하고 혜택 받기</div><div class="ebody">지금 무료 상담을 신청하시면 특별 할인 혜택을 드립니다. 오늘만 가능한 이벤트이니 서두르세요!</div><div class="lbtns"><button class="lbtn" id="lb_E09_spam" onclick="setLabel('E09','spam')">📛 스팸</button><button class="lbtn" id="lb_E09_ham"  onclick="setLabel('E09','ham')">✅ 정상</button><button class="lbtn" id="lb_E09_unk"  onclick="setLabel('E09','unk')">❓ 모르겠음</button></div></div>
+<div class="ecard" id="ec_E10"><div class="enum">E10</div><div class="esubj">📧 급식 메뉴 특별 변경 안내</div><div class="ebody">이번 주 목요일 급식 메뉴가 특별 메뉴로 변경됩니다. 자세한 내용은 학교 홈페이지를 확인해 주세요.</div><div class="lbtns"><button class="lbtn" id="lb_E10_spam" onclick="setLabel('E10','spam')">📛 스팸</button><button class="lbtn" id="lb_E10_ham"  onclick="setLabel('E10','ham')">✅ 정상</button><button class="lbtn" id="lb_E10_unk"  onclick="setLabel('E10','unk')">❓ 모르겠음</button></div></div>
+</div>
+<div class="brow">
+<button class="btn gray" id="labelBackBtn" onclick="goStep(0)">&larr; 이전</button>
+<button class="btn red" onclick="goToKw()">키워드 선택하기 &rarr;</button>
+</div>
+</div>
+<div class="step" id="s2">
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+<span class="tbadge" id="badge2"></span>
+<h2 style="margin:0">키워드 선택</h2>
+<div style="margin-left:auto;font-size:14px;font-weight:700">선택: <span id="kwcnt" style="color:#ff4d57">0</span>/5</div>
+</div>
+<div class="sub">스팸 판별에 유용한 단어 <strong style="color:#fff">5개</strong>를 팀원들과 의논하여 선택하세요.<br><span style="color:#eab308">⚠ 등장 횟수는 선택 완료 후 공개됩니다. 확률을 본 뒤 수정할 수 있습니다!</span></div>
+<div id="prevRound"></div>
+<div class="card">
+<div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#666;margin-bottom:6px">선택한 키워드</div>
+<div class="sp" id="selPreview"><span style="font-size:12px;color:#333">아래 단어를 클릭하여 선택하세요.</span></div>
+<div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#666;margin-bottom:7px">이메일 본문 추출 단어</div>
+<div class="wcloud" id="wcloud">
+<div class="wtoken" id="wt_0" onclick="toggleKw(0)">지금<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_1" onclick="toggleKw(1)">클릭<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_2" onclick="toggleKw(2)">당첨<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_3" onclick="toggleKw(3)">경품<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_4" onclick="toggleKw(4)">무료<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_5" onclick="toggleKw(5)">신청<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_6" onclick="toggleKw(6)">이벤트<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_7" onclick="toggleKw(7)">특별<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_8" onclick="toggleKw(8)">할인<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_9" onclick="toggleKw(9)">마감<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_10" onclick="toggleKw(10)">안내<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_11" onclick="toggleKw(11)">학교<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_12" onclick="toggleKw(12)">행사<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_13" onclick="toggleKw(13)">공지<span class="wchk">✓</span></div>
+<div class="wtoken" id="wt_14" onclick="toggleKw(14)">급식<span class="wchk">✓</span></div>
+</div>
+<div style="margin-top:12px;padding-top:12px;border-top:1px solid #2a2a3e">
+<div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#666;margin-bottom:6px">기타 — 직접 단어 추가</div>
+<div style="display:flex;gap:7px;align-items:center">
+<input type="text" id="customKwInput" placeholder="본문에서 직접 입력 (등장 횟수 자동 계산, 선택 후 공개)" style="background:#1e1e2e;border:1px solid #3a3a55;border-radius:7px;padding:7px 10px;color:#e8e8f0;font-family:inherit;font-size:13px;flex:1;outline:none" onkeydown="if(event.key==='Enter')addCustomWord()">
+<button onclick="addCustomWord()" style="padding:7px 16px;border-radius:7px;border:none;background:#e50914;color:#fff;font-size:13px;font-weight:700;cursor:pointer">추가</button>
+</div>
+<div class="wcloud" id="custCloud" style="margin-top:8px"></div>
+</div>
+<div style="font-size:11px;color:#333;margin-top:6px">* 제시 단어 + 기타 합쳐서 최대 5개</div>
+</div>
+<div class="brow">
+<button class="btn gray" onclick="goStep(1)">&larr; 레이블링 수정</button>
+<button class="btn red" onclick="goToReveal()">확률 계산 &rarr;</button>
+</div>
+</div>
+<div class="step" id="s3">
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+<span class="tbadge" id="badge3"></span>
+<h2 style="margin:0">🔓 확률 공개</h2>
+</div>
+<div class="sub">선택한 키워드의 실제 등장 횟수와 조건부 확률입니다. <strong style="color:#fff">성능이 낮을 것 같은 단어가 보이나요?</strong></div>
+<div id="revealOut"></div>
+<div class="brow">
+<button class="btn gray" onclick="goBackToKw()">&larr; 키워드 수정하기</button>
+<button class="btn red" onclick="goToTest()">테스트 결과 보기 &rarr;</button>
+</div>
+</div>
+<div class="step" id="s4">
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+<span class="tbadge" id="badge4"></span>
+<h2 style="margin:0">테스트 결과</h2>
+</div>
+<div class="sub"><span style="color:#f97316">단일 키워드</span> vs <span style="color:#ff4d57">나이브 베이즈</span> 정확도를 확인하세요.<br>성능이 부족하면 키워드를 바꿔서 다시 시도할 수 있습니다!</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+<div style="padding:16px;border-radius:10px;background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.3);text-align:center">
+<div style="font-size:11px;color:#f97316;margin-bottom:4px">단일 키워드</div>
+<div style="font-size:36px;font-weight:900;color:#f97316" id="acc1">—</div>
+<div style="font-size:11px;color:#555" id="bestWordDisp">대표: —</div>
+</div>
+<div style="padding:16px;border-radius:10px;background:rgba(229,9,20,.1);border:1px solid rgba(229,9,20,.3);text-align:center">
+<div style="font-size:11px;color:#ff4d57;margin-bottom:4px">나이브 베이즈</div>
+<div style="font-size:36px;font-weight:900;color:#ff4d57" id="acc2">—</div>
+<div style="font-size:11px;color:#555" id="kwDisp">키워드: —</div>
+</div>
+</div>
+<div id="roundLogBox"></div>
+<div class="card">
+<div style="overflow-x:auto"><table>
+<thead><tr>
+<th rowspan="2">번호</th><th rowspan="2">이메일</th><th rowspan="2">실제</th><th rowspan="2">포함 단어</th>
+<th colspan="2" style="text-align:center;color:#f97316">단일</th>
+<th colspan="2" style="text-align:center;color:#ff4d57">나이브 베이즈</th>
+</tr><tr>
+<th style="color:#f97316;font-size:9px">판정</th><th style="color:#f97316;font-size:9px">확률</th>
+<th style="color:#ff4d57;font-size:9px">판정</th><th style="color:#ff4d57;font-size:9px">확률</th>
+</tr></thead>
+<tbody id="testBody"></tbody>
+</table></div>
+</div>
+<div class="brow">
+<button class="btn gray" onclick="goBackToKw()">&larr; 키워드 수정하기</button>
+<button class="btn red" onclick="submitResult()">이 결과로 제출 &rarr;</button>
+</div>
+</div>
+<div class="step" id="s5">
+<div style="text-align:center;padding:32px 0">
+<div style="font-size:48px;margin-bottom:16px">✅</div>
+<h2 style="font-size:22px;margin-bottom:8px" id="submitMsg">제출 완료!</h2>
+<p class="sub" id="submitSub" style="margin-bottom:20px"></p>
+<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+<button class="btn blue" onclick="goStep(6)">📊 전체 팀 결과 보기</button>
+<button class="btn gray" onclick="resetAll()">&#x21BA; 처음으로 (다른 팀)</button>
+</div>
+</div>
+</div>
+<div class="step" id="s6">
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+<h2 style="margin:0">📊 전체 팀 결과</h2>
+<div style="display:flex;gap:7px">
+<button class="btn blue" onclick="loadAllResults()">🔄 새로고침</button>
+<button class="btn gray" onclick="goStep(0)">&larr; 돌아가기</button>
+</div>
+</div>
+<div class="sub">나이브 베이즈 정확도 순으로 정렬됩니다. 각 팀의 시도 기록도 확인할 수 있습니다.</div>
+<div id="allResultsOut"><div class="loading">결과를 불러오는 중...</div></div>
+</div>
+</div>
+<script>
+
+// === Apps Script URL ===
+// 아래 URL을 배포한 Apps Script 웹앱 URL로 교체하세요.
+var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyp9MkDja2bgA4W-Rxdv1wFBA2aEXsOWevN9En2c_SwelgzHWR8PxDPfTUBWw8y-3E/exec';
+
+// === 데이터 ===
+var EM   = [{"id": "E01", "subject": "특별 할인! 지금 신청하면 경품 증정", "body": "안녕하세요! 이번 주말까지만 진행되는 특별 행사입니다. 지금 신청하시면 경품을 드립니다. 서두르세요!", "official": "스팸", "words": ["특별", "지금", "신청", "경품"]}, {"id": "E02", "subject": "방과후 무료 강좌 신청 안내", "body": "이번 학기 방과후 무료 특별 강좌 신청을 받습니다. 관심 있는 학생은 금요일까지 신청해 주세요.", "official": "정상", "words": ["방과후", "무료", "특별", "신청", "안내"]}, {"id": "E03", "subject": "이벤트 당첨! 지금 클릭하세요", "body": "고객님께서 이벤트 경품 당첨자로 선정되셨습니다. 당첨 확인을 위해 지금 클릭하여 정보를 입력해 주세요.", "official": "스팸", "words": ["이벤트", "경품", "당첨", "지금", "클릭"]}, {"id": "E04", "subject": "수학여행 비용 납부 안내", "body": "수학여행 비용 납부 기한이 다가왔습니다. 이번 주 금요일까지 납부해 주시기 바랍니다.", "official": "정상", "words": ["안내"]}, {"id": "E05", "subject": "오늘만 무료! 지금 바로 신청", "body": "오늘 하루만 무료로 제공되는 서비스입니다. 지금 바로 신청하시면 할인 혜택도 함께 드립니다.", "official": "스팸", "words": ["무료", "지금", "신청", "할인"]}, {"id": "E06", "subject": "학교 이벤트 행사 일정 공지", "body": "이번 달 학교 이벤트 및 행사 일정을 안내합니다. 체육대회는 다음 주 화요일 진행 예정입니다.", "official": "정상", "words": ["학교", "이벤트", "행사", "공지", "안내"]}, {"id": "E07", "subject": "100만원 경품 당첨 확인", "body": "축하합니다! 귀하가 경품 행사 당첨자로 선정되셨습니다. 지금 클릭하여 당첨 확인을 해주세요.", "official": "스팸", "words": ["경품", "당첨", "지금", "클릭", "행사"]}, {"id": "E08", "subject": "동아리 신청 마감 안내", "body": "2학기 동아리 신청이 이번 주 금요일 마감됩니다. 신청서를 담임 선생님께 제출해 주세요.", "official": "정상", "words": ["신청", "마감", "안내"]}, {"id": "E09", "subject": "무료 상담 신청하고 혜택 받기", "body": "지금 무료 상담을 신청하시면 특별 할인 혜택을 드립니다. 오늘만 가능한 이벤트이니 서두르세요!", "official": "스팸", "words": ["무료", "신청", "특별", "할인", "이벤트", "지금"]}, {"id": "E10", "subject": "급식 메뉴 특별 변경 안내", "body": "이번 주 목요일 급식 메뉴가 특별 메뉴로 변경됩니다. 자세한 내용은 학교 홈페이지를 확인해 주세요.", "official": "정상", "words": ["급식", "특별", "안내", "학교"]}];
+var TS   = [{"id": "T1", "text": "무료 강습 신청 안내", "label": "정상", "words": ["무료", "신청", "안내"]}, {"id": "T2", "text": "이벤트 경품 당첨 클릭", "label": "스팸", "words": ["이벤트", "경품", "당첨", "클릭"]}, {"id": "T3", "text": "학교 특별 행사 이벤트 안내", "label": "정상", "words": ["학교", "특별", "행사", "이벤트", "안내"]}, {"id": "T4", "text": "지금 바로 무료 신청하세요", "label": "스팸", "words": ["지금", "무료", "신청"]}, {"id": "T5", "text": "동아리 마감 안내 공지", "label": "정상", "words": ["마감", "안내", "공지"]}, {"id": "T6", "text": "할인 이벤트 지금 클릭 당첨", "label": "스팸", "words": ["할인", "이벤트", "지금", "클릭", "당첨"]}];
+var WDS  = ["지금", "클릭", "당첨", "경품", "무료", "신청", "이벤트", "특별", "할인", "마감", "안내", "학교", "행사", "공지", "급식"];
+var STEPS = ['팀선택','레이블링','키워드선택','확률공개','테스트','제출완료','전체결과'];
+
+// === 상태 ===
+var teamName   = '';
+var lblMap     = {};   // {eid: 'spam'|'ham'|'unk'}
+var lblLocked  = false;
+var selIdx     = [];   // 선택된 WORDS 인덱스 배열
+var custList   = [];   // [{word,sc,nc}]  직접 추가한 단어
+var curStep    = 0;
+var roundNum   = 0;    // 현재 시도 번호
+var roundLog   = [];   // [{num,keywords,acc1,acc2,best}]
+
+// === 네비게이션 ===
+function buildNav() {
+  var h = '';
+  for (var i = 0; i < STEPS.length; i++) {
+    var cls = (i === curStep) ? 'nbtn on' : 'nbtn done';
+    h += '<button class="' + cls + '" onclick="goStep(' + i + ')">' + STEPS[i] + '</button>';
+  }
+  document.getElementById('nav').innerHTML = h;
+}
+
+function goStep(n) {
+  curStep = n;
+  for (var i = 0; i < 7; i++) {
+    var el = document.getElementById('s' + i);
+    if (el) el.className = 'step' + (i === n ? ' on' : '');
+  }
+  buildNav();
+  if (n === 6) loadAllResults();
+  window.scrollTo(0, 0);
+}
+
+buildNav();
+
+// === 팀 선택 ===
+(function buildTeamGrid() {
+  var h = '';
+  for (var i = 1; i <= 10; i++) {
+    h += '<button class="tbtn" id="tbtn' + i + '" onclick="pickTeam(' + i + ')">' + i + '팀</button>';
+  }
+  document.getElementById('teamGrid').innerHTML = h;
+})();
+
+function pickTeam(n) {
+  teamName = n + '팀';
+  document.querySelectorAll('.tbtn').forEach(function(b) { b.classList.remove('sel'); });
+  var btn = document.getElementById('tbtn' + n);
+  if (btn) btn.classList.add('sel');
+  document.getElementById('customName').value = '';
+  activateStart();
+}
+
+function confirmCustom() {
+  var v = document.getElementById('customName').value.trim();
+  if (!v) return;
+  teamName = v;
+  document.querySelectorAll('.tbtn').forEach(function(b) { b.classList.remove('sel'); });
+  activateStart();
+}
+
+function activateStart() {
+  var btn = document.getElementById('startBtn');
+  if (btn) { btn.disabled = false; btn.style.opacity = '1'; }
+}
+
+function startApp() {
+  if (!teamName) return;
+  setTeamBadges(teamName);
+  lblLocked = false;
+  enableLabelBack();
+  goStep(1);
+}
+
+function setTeamBadges(name) {
+  ['badge1','badge2','badge3','badge4'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.innerText = name;
+  });
+}
+
+function getBadgeText() {
+  return teamName + (roundNum > 0 ? '  ·  ' + roundNum + '회차' : '');
+}
+
+function refreshBadges() {
+  var txt = getBadgeText();
+  ['badge2','badge3','badge4'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.innerText = txt;
+  });
+}
+
+// === 레이블링 ===
+function setLabel(eid, val) {
+  if (lblLocked) return;
+  lblMap[eid] = val;
+  var classes = { spam: 'lbtn spam', ham: 'lbtn ham', unk: 'lbtn unk' };
+  ['spam','ham','unk'].forEach(function(k) {
+    var btn = document.getElementById('lb_' + eid + '_' + k);
+    if (btn) btn.className = (k === val) ? classes[k] : 'lbtn';
+  });
+  document.getElementById('lcnt').innerText = Object.keys(lblMap).length;
+}
+
+function goToKw() {
+  if (Object.keys(lblMap).length < 5) {
+    alert('이메일을 5개 이상 분류해 주세요.'); return;
+  }
+  lblLocked = true;
+  disableLabelBack();
+  roundNum = 1;
+  refreshBadges();
+  showPrevRound();
+  goStep(2);
+}
+
+function disableLabelBack() {
+  var btn = document.getElementById('labelBackBtn');
+  if (btn) { btn.disabled = true; btn.style.opacity = '0.35'; }
+}
+
+function enableLabelBack() {
+  var btn = document.getElementById('labelBackBtn');
+  if (btn) { btn.disabled = false; btn.style.opacity = '1'; }
+}
+
+// === 키워드 선택 ===
+function totalSelected() { return selIdx.length + custList.length; }
+
+function getAllWords() {
+  var ws = [];
+  selIdx.forEach(function(wi) { ws.push(WDS[wi]); });
+  custList.forEach(function(c) { ws.push(c.word); });
+  return ws;
+}
+
+function updateKwCounter() {
+  var el = document.getElementById('kwcnt');
+  if (el) el.innerText = totalSelected();
+}
+
+function renderSelPreview() {
+  var all = getAllWords();
+  var el = document.getElementById('selPreview');
+  if (!el) return;
+  if (!all.length) {
+    el.innerHTML = '<span style="font-size:12px;color:#333">아래 단어를 클릭하여 선택하세요.</span>';
+    return;
+  }
+  el.innerHTML = all.map(function(w) {
+    return '<span class="sp-tag">' + w + '</span>';
+  }).join('');
+}
+
+function toggleKw(wi) {
+  var idx = selIdx.indexOf(wi);
+  if (idx >= 0) {
+    selIdx.splice(idx, 1);
+    var el = document.getElementById('wt_' + wi);
+    if (el) el.className = 'wtoken';
+  } else {
+    if (totalSelected() >= 5) { flashMax(); return; }
+    selIdx.push(wi);
+    var el2 = document.getElementById('wt_' + wi);
+    if (el2) el2.className = 'wtoken sel';
+  }
+  updateKwCounter();
+  renderSelPreview();
+}
+
+function flashMax() {
+  var el = document.getElementById('kwcnt');
+  if (!el) return;
+  var prev = el.innerText;
+  el.innerText = '최대!'; el.style.color = '#ef4444';
+  setTimeout(function() { el.innerText = prev; el.style.color = '#ff4d57'; }, 1000);
+}
+
+function countWordInEmails(word) {
+  var sc = 0, nc = 0;
+  EM.forEach(function(e) {
+    var txt = e.subject + ' ' + e.body;
+    if (txt.indexOf(word) >= 0) {
+      if (e.official === '스팸') sc++; else nc++;
+    }
+  });
+  return { sc: sc, nc: nc };
+}
+
+function addCustomWord() {
+  var inp = document.getElementById('customKwInput');
+  if (!inp) return;
+  var word = inp.value.trim();
+  if (!word) return;
+  var existing = WDS.concat(custList.map(function(c) { return c.word; }));
+  if (existing.indexOf(word) >= 0) {
+    inp.style.borderColor = '#ef4444';
+    setTimeout(function() { inp.style.borderColor = '#3a3a55'; }, 1200);
+    inp.value = ''; return;
+  }
+  if (totalSelected() >= 5) { flashMax(); inp.value = ''; return; }
+  var cnt = countWordInEmails(word);
+  custList.push({ word: word, sc: cnt.sc, nc: cnt.nc });
+  inp.value = '';
+  renderCustomCloud();
+  updateKwCounter();
+  renderSelPreview();
+}
+
+function removeCustomWord(idx) {
+  custList.splice(idx, 1);
+  renderCustomCloud();
+  updateKwCounter();
+  renderSelPreview();
+}
+
+function renderCustomCloud() {
+  var el = document.getElementById('custCloud');
+  if (!el) return;
+  var parts = [];
+  custList.forEach(function(c, idx) {
+    var w = c.word;
+    parts.push(
+      '<div style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;'
+      + 'border-radius:8px;border:1px solid #ff4d57;background:rgba(229,9,20,.12);margin:2px">'
+      + '<span style="font-size:13px;font-weight:700;color:#ff4d57">' + w + '</span>'
+      + '<button onclick="removeCustomWord(' + idx + ')"'
+      + ' style="background:none;border:none;color:#ff4d57;cursor:pointer;font-size:15px;'
+      + 'line-height:1;padding:0">&times;</button>'
+      + '</div>'
+    );
+  });
+  el.innerHTML = parts.join('');
+}
+
+function clearKeywords() {
+  selIdx = [];
+  custList = [];
+  for (var wi = 0; wi < WDS.length; wi++) {
+    var el = document.getElementById('wt_' + wi);
+    if (el) el.className = 'wtoken';
+  }
+  var cc = document.getElementById('custCloud');
+  if (cc) cc.innerHTML = '';
+  var ci = document.getElementById('customKwInput');
+  if (ci) ci.value = '';
+  updateKwCounter();
+  renderSelPreview();
+}
+
+function showPrevRound() {
+  var el = document.getElementById('prevRound');
+  if (!el) return;
+  if (!roundLog.length) { el.innerHTML = ''; return; }
+  var last = roundLog[roundLog.length - 1];
+  var h = '<div class="warn">';
+  h += '<strong>' + last.num + '회차 결과:</strong> ';
+  h += '단일 <strong style="color:#f97316">' + last.acc1 + '/' + TS.length + '</strong>';
+  h += '&nbsp;|&nbsp;나이브 베이즈 <strong style="color:#ff4d57">' + last.acc2 + '/' + TS.length + '</strong><br>';
+  h += '<span style="font-size:12px">이전 키워드: ';
+  h += last.keywords.map(function(w) {
+    return '<span class="wtag">' + w + '</span>';
+  }).join('');
+  h += '</span></div>';
+  el.innerHTML = h;
+}
+
+function goToReveal() {
+  if (!totalSelected()) { alert('키워드를 선택해 주세요.'); return; }
+  renderReveal();
+  goStep(3);
+}
+
+function goBackToKw() {
+  clearKeywords();
+  roundNum++;
+  refreshBadges();
+  showPrevRound();
+  goStep(2);
+}
+
+// === 확률 계산 ===
+function getSpamEmails() {
+  return EM.filter(function(e) { return lblMap[e.id] === 'spam'; });
+}
+function getHamEmails() {
+  return EM.filter(function(e) { return lblMap[e.id] === 'ham'; });
+}
+
+function calcProbs() {
+  var spamE = getSpamEmails();
+  var hamE  = getHamEmails();
+  var nS = spamE.length || 1;
+  var nH = hamE.length || 1;
+  var allW = getAllWords();
+  var V = allW.length || 1;
+  var priorS = nS / (nS + nH);
+  var priorH = nH / (nS + nH);
+  var probs = {};
+
+  // preset word counts for WORDS pool
+  var wdCounts = {};
+  WDS.forEach(function(w) {
+    var sc2 = spamE.filter(function(e) { return (e.subject+' '+e.body).indexOf(w) >= 0; }).length;
+    var nc2 = hamE.filter(function(e)  { return (e.subject+' '+e.body).indexOf(w) >= 0; }).length;
+    wdCounts[w] = { sc: sc2, nc: nc2 };
+  });
+  custList.forEach(function(c) {
+    var sc2 = spamE.filter(function(e) { return (e.subject+' '+e.body).indexOf(c.word) >= 0; }).length;
+    var nc2 = hamE.filter(function(e)  { return (e.subject+' '+e.body).indexOf(c.word) >= 0; }).length;
+    wdCounts[c.word] = { sc: sc2, nc: nc2 };
+  });
+
+  allW.forEach(function(w) {
+    var cnt = wdCounts[w] || { sc: 0, nc: 0 };
+    probs[w] = {
+      sc:  cnt.sc,
+      nc:  cnt.nc,
+      ps:  (cnt.sc + 1) / (nS + V),
+      pn:  (cnt.nc + 1) / (nH + V)
+    };
+  });
+  return { probs: probs, nS: nS, nH: nH, V: V, priorS: priorS, priorH: priorH };
+}
+
+function classifyNB(emailWords) {
+  var info = calcProbs();
+  var allW = getAllWords();
+  var hit  = emailWords.filter(function(w) { return allW.indexOf(w) >= 0; });
+  if (!hit.length) return 50;
+  var s = info.priorS, n = info.priorH;
+  hit.forEach(function(w) {
+    var p = info.probs[w];
+    if (p) { s *= p.ps; n *= p.pn; }
+  });
+  var tot = s + n;
+  return tot > 0 ? Math.round(s / tot * 1000) / 10 : 50;
+}
+
+function getBestWord() {
+  var info = calcProbs();
+  var allW = getAllWords();
+  var best = null, maxDiff = -1;
+  allW.forEach(function(w) {
+    var p = info.probs[w];
+    if (!p) return;
+    var d = Math.abs(p.ps - p.pn);
+    if (d > maxDiff) { maxDiff = d; best = w; }
+  });
+  return best;
+}
+
+function classifySingle(emailWords) {
+  var best = getBestWord();
+  if (!best) return { pct: 50, label: '판단불가', best: '-', hit: false };
+  var info = calcProbs();
+  var p = info.probs[best];
+  if (!p) return { pct: 50, label: '판단불가', best: best, hit: false };
+  var hit = (emailWords.indexOf(best) >= 0);
+  var s, n;
+  if (hit) { s = info.priorS * p.ps;       n = info.priorH * p.pn; }
+  else     { s = info.priorS * (1 - p.ps); n = info.priorH * (1 - p.pn); }
+  var tot = s + n;
+  var pct = tot > 0 ? Math.round(s / tot * 1000) / 10 : 50;
+  return { pct: pct, label: pct >= 50 ? '스팸' : '정상', best: best, hit: hit };
+}
+
+// === 확률 공개 렌더 ===
+function renderReveal() {
+  var info = calcProbs();
+  var allW = getAllWords();
+  var myS  = getSpamEmails().length;
+  var myH  = getHamEmails().length;
+  var diff = EM.filter(function(e) {
+    var ml = lblMap[e.id];
+    return ml && ml !== 'unk' && ((ml === 'spam') !== (e.official === '스팸'));
+  }).length;
+
+  var h = '<div class="card">';
+  h += '<div style="font-size:13px;color:#94a3b8;margin-bottom:10px">';
+  h += '내 레이블: 스팸 <strong style="color:#ef4444">' + myS + '개</strong>';
+  h += ' / 정상 <strong style="color:#22c55e">' + myH + '개</strong>';
+  h += ' &nbsp;|&nbsp; 공식과 다른 것: <strong style="color:#eab308">' + diff + '개</strong>';
+  h += ' &nbsp;|&nbsp; V = ' + info.V + '</div>';
+
+  // 불일치 목록
+  var diffs = EM.filter(function(e) {
+    var ml = lblMap[e.id];
+    return ml && ml !== 'unk' && ((ml === 'spam') !== (e.official === '스팸'));
+  });
+  if (diffs.length) {
+    h += '<div style="margin-bottom:12px">';
+    h += '<div style="font-size:12px;font-weight:700;color:#eab308;margin-bottom:5px">⚠ 공식 정답과 다르게 분류한 이메일</div>';
+    diffs.forEach(function(e) {
+      var ml = lblMap[e.id];
+      var myLbl = (ml === 'spam') ? '스팸' : '정상';
+      h += '<div style="padding:6px 12px;background:#1e1e2e;border-radius:7px;margin-bottom:4px;border-left:3px solid #eab308;font-size:12px">';
+      h += '<strong style="color:#fff">' + e.id + '</strong> &ldquo;' + e.subject + '&rdquo;';
+      h += ' &nbsp; 내 판단: <span style="color:' + (ml==='spam'?'#ef4444':'#22c55e') + '">' + myLbl + '</span>';
+      h += ' &rarr; 공식: <span style="color:' + (e.official==='스팸'?'#ef4444':'#22c55e') + '">' + e.official + '</span>';
+      h += '</div>';
+    });
+    h += '</div>';
+  }
+
+  // 확률표
+  h += '<div style="overflow-x:auto"><table><thead><tr>';
+  h += '<th>단어</th><th>스팸등장</th><th>P(단어|스팸)</th>';
+  h += '<th>정상등장</th><th>P(단어|정상)</th><th>판별력</th><th>추천</th>';
+  h += '</tr></thead><tbody>';
+
+  allW.forEach(function(w) {
+    var p = info.probs[w];
+    if (!p) return;
+    var isCustom = custList.some(function(c) { return c.word === w; });
+    var ratio  = p.pn > 0 ? p.ps / p.pn : 9;
+    var isAmb  = Math.abs(p.ps - p.pn) < 0.05;
+    var isSpam = p.ps > p.pn;
+    var both   = p.sc > 0 && p.nc > 0;
+    var rc = isAmb ? '#eab308' : isSpam ? '#ef4444' : '#22c55e';
+    var rl;
+    if (isAmb)      rl = '애매(' + ratio.toFixed(2) + '배)';
+    else if (isSpam) rl = ratio.toFixed(2) + '배 &uarr;스팸';
+    else             rl = (1/ratio).toFixed(2) + '배 &uarr;정상';
+    var rec;
+    if (isAmb || both)         rec = '<span style="color:#ef4444;font-size:11px">⚠ 교체 고려</span>';
+    else if (isSpam && ratio >= 2) rec = '<span style="color:#22c55e;font-size:11px">✓ 좋음</span>';
+    else                       rec = '<span style="color:#94a3b8;font-size:11px">보통</span>';
+
+    h += '<tr style="' + (isAmb||both ? 'background:rgba(234,179,8,.04)' : '') + '">';
+    h += '<td style="font-weight:700;color:#fff">' + w;
+    if (isCustom) h += '<span style="padding:1px 5px;border-radius:4px;font-size:10px;font-weight:700;background:rgba(234,179,8,.15);color:#eab308;margin-left:5px">기타</span>';
+    if (both)     h += '<span style="font-size:10px;color:#eab308;margin-left:4px">⚠</span>';
+    h += '</td>';
+    h += '<td style="text-align:center"><strong style="color:' + (p.sc>0?'#ef4444':'#555') + '">' + p.sc + '회</strong></td>';
+    h += '<td><div class="bar"><div class="bf" style="width:' + Math.round(p.ps*100) + '%;background:#ef4444"></div></div>';
+    h += '<span class="pv" style="color:#ef4444">' + p.ps.toFixed(3) + '</span></td>';
+    h += '<td style="text-align:center"><strong style="color:' + (p.nc>0?'#22c55e':'#555') + '">' + p.nc + '회</strong></td>';
+    h += '<td><div class="bar"><div class="bf" style="width:' + Math.round(p.pn*100) + '%;background:#22c55e"></div></div>';
+    h += '<span class="pv" style="color:#22c55e">' + p.pn.toFixed(3) + '</span></td>';
+    h += '<td style="font-weight:700;color:' + rc + '">' + rl + '</td>';
+    h += '<td>' + rec + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+  h += '<div style="margin-top:8px;font-size:11px;color:#555">⚠ = 스팸·정상 양쪽에 등장. 교체를 고려하세요.</div>';
+  h += '</div>';
+  document.getElementById('revealOut').innerHTML = h;
+}
+
+// === 테스트 렌더 ===
+function goToTest() {
+  runTest();
+  goStep(4);
+}
+
+function runTest() {
+  var allW = getAllWords();
+  var best = getBestWord();
+  var ok1  = 0, ok2 = 0;
+  var rows = '';
+
+  TS.forEach(function(e) {
+    var isSpam = (e.label === '스팸');
+    var badge  = isSpam ? '<span class="bs">스팸</span>' : '<span class="bh">정상</span>';
+
+    // 단일
+    var sr  = classifySingle(e.words);
+    var sc  = (sr.label === e.label);
+    if (sc) ok1++;
+
+    // 복합
+    var pct = classifyNB(e.words);
+    var nbLabel = pct >= 50 ? '스팸' : '정상';
+    var nc = (nbLabel === e.label);
+    if (nc) ok2++;
+
+    var changed = (sr.label !== nbLabel);
+    var hit = e.words.filter(function(w) { return allW.indexOf(w) >= 0; });
+
+    rows += '<tr style="' + (changed ? 'background:rgba(234,179,8,.04)' : '') + '">';
+    rows += '<td style="font-size:11px;color:#555">' + e.id + '</td>';
+    rows += '<td>' + e.text + (changed ? ' <span style="color:#eab308">&#9650;</span>' : '') + '</td>';
+    rows += '<td>' + badge + '</td>';
+    rows += '<td>' + e.words.map(function(w) { return '<span class="wtag">' + w + '</span>'; }).join('') + '</td>';
+
+    // 단일 셀
+    var sjc = (sr.label === '스팸') ? '#ef4444' : '#22c55e';
+    var stc = sc ? '#22c55e' : '#ef4444';
+    rows += '<td style="text-align:center">';
+    rows += '<div style="font-size:10px;color:#f97316;margin-bottom:2px">' + sr.best + (sr.hit ? ' ✓' : ' ✗') + '</div>';
+    rows += '<span style="font-weight:700;color:' + sjc + '">' + sr.label + '</span> ';
+    rows += '<span style="color:' + stc + '">' + (sc ? '✓' : '✗') + '</span></td>';
+    rows += '<td style="text-align:center;font-family:monospace;font-size:12px">' + sr.pct.toFixed(1) + '%</td>';
+
+    // 복합 셀
+    var njc = (nbLabel === '스팸') ? '#ef4444' : '#22c55e';
+    var ntc = nc ? '#22c55e' : '#ef4444';
+    rows += '<td style="text-align:center;' + (changed ? 'background:rgba(234,179,8,.08)' : '') + '">';
+    if (changed) rows += '<div style="font-size:9px;color:#eab308">&#9650;바뀜</div>';
+    rows += '<span style="font-weight:700;color:' + njc + '">' + nbLabel + '</span> ';
+    rows += '<span style="color:' + ntc + '">' + (nc ? '✓' : '✗') + '</span>';
+    if (hit.length) rows += '<div style="font-size:10px;color:#ff4d57">' + hit.join(',') + '</div>';
+    rows += '</td>';
+    rows += '<td style="text-align:center;font-family:monospace;font-size:12px;' + (changed ? 'background:rgba(234,179,8,.08)' : '') + '">' + pct.toFixed(1) + '%</td>';
+    rows += '</tr>';
+  });
+
+  document.getElementById('testBody').innerHTML = rows;
+  document.getElementById('acc1').innerText = ok1 + '/' + TS.length;
+  document.getElementById('acc2').innerText = ok2 + '/' + TS.length;
+  document.getElementById('bestWordDisp').innerText = '대표: ' + (best || '-');
+  document.getElementById('kwDisp').innerText = getAllWords().join(', ');
+
+  // roundLog에 기록 (중복 방지)
+  var alreadySaved = roundLog.length > 0 && roundLog[roundLog.length-1].num === roundNum;
+  if (!alreadySaved) {
+    roundLog.push({ num: roundNum, keywords: getAllWords().slice(), acc1: ok1, acc2: ok2, best: best || '-' });
+  } else {
+    roundLog[roundLog.length-1] = { num: roundNum, keywords: getAllWords().slice(), acc1: ok1, acc2: ok2, best: best || '-' };
+  }
+
+  renderRoundLog();
+}
+
+function renderRoundLog() {
+  var el = document.getElementById('roundLogBox');
+  if (!el) return;
+  if (roundLog.length <= 1) { el.innerHTML = ''; return; }
+
+  var h = '<div class="card"><div style="font-weight:700;color:#fff;margin-bottom:10px">📈 시도 기록</div>';
+  roundLog.forEach(function(r, i) {
+    var prev    = i > 0 ? roundLog[i-1] : null;
+    var delta   = prev ? r.acc2 - prev.acc2 : 0;
+    var isCur   = (i === roundLog.length - 1);
+    var deltaHtml = '';
+    if (prev) {
+      if (delta > 0)      deltaHtml = '<span class="up">&#9650;+' + delta + '</span>';
+      else if (delta < 0) deltaHtml = '<span class="dn">&#9660;' + delta + '</span>';
+      else                deltaHtml = '<span class="eq">&rarr; 변화없음</span>';
+    }
+    h += '<div class="rbox" style="' + (isCur ? 'border:1px solid #ff4d57' : '') + '">';
+    h += '<div class="rnum' + (isCur ? ' cur' : '') + '">' + r.num + '</div>';
+    h += '<div style="flex:1">';
+    h += '<div style="font-size:12px;margin-bottom:3px">';
+    h += r.keywords.map(function(w) {
+      return '<span class="wtag" style="' + (w === r.best ? 'border-color:#f97316;color:#f97316' : '') + '">' + w + '</span>';
+    }).join('');
+    h += '</div>';
+    h += '<div style="font-size:12px;color:#94a3b8">';
+    h += '단일 <strong style="color:#f97316">' + r.acc1 + '/' + TS.length + '</strong>';
+    h += ' &nbsp;|&nbsp; 복합 <strong style="color:#ff4d57">' + r.acc2 + '/' + TS.length + '</strong>';
+    if (deltaHtml) h += ' &nbsp;' + deltaHtml;
+    h += '</div></div>';
+    if (isCur) h += '<div style="font-size:11px;color:#ff4d57;font-weight:700">현재</div>';
+    h += '</div>';
+  });
+  h += '</div>';
+  el.innerHTML = h;
+}
+
+// === 제출 ===
+async function submitResult() {
+  if (!roundLog.length) { alert('테스트를 먼저 실행해 주세요.'); return; }
+
+  var last  = roundLog[roundLog.length - 1];
+  var first = roundLog[0];
+  var improved = last.acc2 - first.acc2;
+  var diff = EM.filter(function(e) {
+    var ml = lblMap[e.id];
+    return ml && ml !== 'unk' && ((ml === 'spam') !== (e.official === '스팸'));
+  }).length;
+
+  var result = {
+    team:       teamName,
+    keywords:   last.keywords,
+    bestWord:   last.best,
+    acc1:       last.acc1,
+    acc2:       last.acc2,
+    total:      TS.length,
+    roundCount: roundNum,
+    improved:   improved,
+    rounds:     roundLog,
+    labelDiff:  diff,
+    time:       new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+  };
+
+  try {
+    await fetch(SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(result)
+    });
+  } catch(e) {}
+
+  var msg = teamName + ' 결과 제출 완료!';
+  var sub = '최종: 단일 ' + last.acc1 + '/' + TS.length + ' | 복합 ' + last.acc2 + '/' + TS.length;
+  sub += ' | ' + roundNum + '회 시도';
+  if (improved > 0) sub += ' | 처음보다 +' + improved + '점 향상!';
+
+  document.getElementById('submitMsg').innerText = msg;
+  document.getElementById('submitSub').innerText = sub;
+  goStep(5);
+}
+
+// === 전체 결과 ===
+async function loadAllResults() {
+  var el = document.getElementById('allResultsOut');
+  el.innerHTML = '<div class="loading">결과를 불러오는 중... ⏳</div>';
+  var results = [];
+  try {
+    var resp = await fetch(SCRIPT_URL + '?t=' + Date.now());
+    var data = await resp.json();
+    if (data.ok && data.results) results = data.results;
+  } catch(e3) {
+    el.innerHTML = '<div class="card" style="text-align:center;padding:24px;color:#ef4444">'
+      + '⚠ 결과를 불러오지 못했습니다.<br>'
+      + '<span style="font-size:12px;color:#555">SCRIPT_URL이 올바르게 설정되었는지 확인하세요.</span>'
+      + '</div>';
+    return;
+  }
+
+  if (!results.length) {
+    el.innerHTML = '<div class="card" style="text-align:center;padding:32px;color:#475569">아직 제출된 팀이 없습니다.</div>';
+    return;
+  }
+
+  results.sort(function(a, b) {
+    if (b.acc2 !== a.acc2) return b.acc2 - a.acc2;
+    return b.acc1 - a.acc1;
+  });
+
+  var medals = ['🥇','🥈','🥉'];
+  var h = '';
+
+  // 상위 3팀 카드
+  h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px">';
+  results.slice(0, 3).forEach(function(r, i) {
+    var medal = medals[i] || ((i+1) + '위');
+    var col = i===0 ? '#ffd700' : i===1 ? '#c0c0c0' : '#cd7f32';
+    h += '<div class="card" style="text-align:center;border-color:' + col + '55">';
+    h += '<div style="font-size:24px;margin-bottom:4px">' + medal + '</div>';
+    h += '<div style="font-weight:700;color:#fff;font-size:15px;margin-bottom:2px">' + r.team + '</div>';
+    h += '<div style="font-size:28px;font-weight:900;color:#ff4d57">' + r.acc2 + '/' + r.total + '</div>';
+    h += '<div style="font-size:11px;color:#555;margin-top:4px">' + r.roundCount + '회 시도</div>';
+    if (r.improved > 0) h += '<div style="font-size:11px;color:#22c55e;font-weight:700">&#9650;+' + r.improved + '점 향상</div>';
+    h += '</div>';
+  });
+  h += '</div>';
+
+  // 전체 비교표
+  h += '<div class="card"><div style="overflow-x:auto"><table class="cmp-tbl">';
+  h += '<thead><tr>';
+  h += '<th style="text-align:left">순위</th><th style="text-align:left">팀</th>';
+  h += '<th>최종 키워드</th><th>대표 단어</th>';
+  h += '<th>단일</th><th>나이브 베이즈</th>';
+  h += '<th>시도</th><th>향상</th><th>레이블 오차</th>';
+  h += '</tr></thead><tbody>';
+
+  results.forEach(function(r, i) {
+    var rank = i < 3 ? medals[i] : ((i+1) + '위');
+    var pct2 = Math.round(r.acc2 / r.total * 100);
+    var bc   = pct2 >= 80 ? '#22c55e' : pct2 >= 60 ? '#eab308' : '#ef4444';
+
+    h += '<tr>';
+    h += '<td style="font-size:18px">' + rank + '</td>';
+    h += '<td style="font-weight:700;color:#fff;font-size:14px">' + r.team + '</td>';
+    h += '<td style="text-align:left">' + r.keywords.map(function(w) {
+      var isBest = (w === r.bestWord);
+      return '<span class="wtag" style="' + (isBest ? 'border-color:#f97316;color:#f97316' : '') + '">' + (isBest ? '★ ' : '') + w + '</span>';
+    }).join('') + '</td>';
+    h += '<td><span style="color:#f97316;font-weight:700">' + r.bestWord + '</span></td>';
+    h += '<td><span style="font-weight:700;color:#f97316">' + r.acc1 + '/' + r.total + '</span></td>';
+    h += '<td><div style="display:flex;align-items:center;gap:5px;justify-content:center">';
+    h += '<div style="width:36px;height:5px;background:#2a2a3e;border-radius:3px;overflow:hidden">';
+    h += '<div style="width:' + pct2 + '%;height:100%;background:' + bc + '"></div></div>';
+    h += '<span style="font-weight:700;color:' + bc + ';font-size:14px">' + r.acc2 + '/' + r.total + '</span></div></td>';
+    h += '<td><span style="display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;background:rgba(234,179,8,.15);color:#eab308">' + r.roundCount + '회</span></td>';
+    h += '<td><span style="font-weight:700;color:' + (r.improved>0?'#22c55e':r.improved<0?'#ef4444':'#94a3b8') + '">' + (r.improved>0?'+':'') + r.improved + '</span></td>';
+    h += '<td><span style="font-weight:700;color:' + (r.labelDiff>0?'#eab308':'#22c55e') + '">' + r.labelDiff + '개</span></td>';
+    h += '</tr>';
+
+    // 시도 기록 (2회 이상인 경우)
+    if (r.rounds && r.rounds.length > 1) {
+      h += '<tr><td colspan="9" style="padding:0 12px 10px;background:#0d0d14">';
+      h += '<div style="font-size:11px;color:#555;margin-bottom:4px">시도 기록</div>';
+      h += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">';
+      var maxAcc = Math.max.apply(null, r.rounds.map(function(rd) { return rd.acc2; }));
+      r.rounds.forEach(function(rd, ri) {
+        if (!rd) return;
+        var isBest = (rd.acc2 === maxAcc);
+        h += '<div style="padding:5px 10px;border-radius:7px;background:#1e1e2e;border:1px solid ';
+        h += isBest ? '#ff4d57' : '#2a2a3e';
+        h += ';font-size:11px">';
+        h += '<span style="color:#555">' + rd.num + '회: </span>';
+        h += '<span style="color:#f97316">' + rd.acc1 + '</span>';
+        h += '/<span style="color:#ff4d57">' + rd.acc2 + '</span>';
+        h += ' <span style="color:#555;font-size:10px">[' + rd.keywords.join(',') + ']</span>';
+        if (isBest) h += ' <span style="color:#ff4d57">★최고</span>';
+        h += '</div>';
+        if (ri < r.rounds.length - 1) h += '<span style="color:#2a2a3e">&rarr;</span>';
+      });
+      h += '</div></td></tr>';
+    }
+  });
+
+  h += '</tbody></table></div>';
+
+  // 토론 포인트
+  if (results.length >= 2) {
+    var avgR = (results.reduce(function(a,r) { return a + r.roundCount; }, 0) / results.length).toFixed(1);
+    var nbBetter = results.filter(function(r) { return r.acc2 > r.acc1; }).length;
+    var gotBetter = results.filter(function(r) { return r.improved > 0; }).length;
+    h += '<div style="margin-top:12px;padding:12px;background:#1e1e2e;border-radius:8px;font-size:13px;color:#94a3b8;line-height:1.85">';
+    h += '<strong style="color:#fff">💬 현장 토론 포인트</strong><br>';
+    h += '• 평균 시도 횟수: <strong style="color:#eab308">' + avgR + '회</strong>';
+    h += ' &nbsp;|&nbsp; 시도로 성능 향상: <strong style="color:#22c55e">' + gotBetter + '팀</strong><br>';
+    h += '• 나이브 베이즈 &gt; 단일 키워드 팀: <strong style="color:#ff4d57">' + nbBetter + '/' + results.length + '팀</strong><br>';
+    h += '• 1위 팀의 키워드와 최하위 팀의 키워드 차이는?';
+    h += '</div>';
+  }
+  h += '</div>';
+
+  el.innerHTML = h;
+}
+
+// === 리셋 ===
+function resetAll() {
+  teamName  = '';
+  lblMap    = {};
+  lblLocked = false;
+  selIdx    = [];
+  custList  = [];
+  roundNum  = 0;
+  roundLog  = [];
+
+  document.querySelectorAll('.tbtn').forEach(function(b) { b.classList.remove('sel'); });
+  var cn = document.getElementById('customName'); if (cn) cn.value = '';
+  var sb = document.getElementById('startBtn');
+  if (sb) { sb.disabled = true; sb.style.opacity = '0.35'; }
+
+  EM.forEach(function(e) {
+    ['spam','ham','unk'].forEach(function(k) {
+      var btn = document.getElementById('lb_' + e.id + '_' + k);
+      if (btn) btn.className = 'lbtn';
+    });
+  });
+  var lc = document.getElementById('lcnt'); if (lc) lc.innerText = '0';
+
+  clearKeywords();
+  enableLabelBack();
+
+  var pr = document.getElementById('prevRound'); if (pr) pr.innerHTML = '';
+  var rl = document.getElementById('roundLogBox'); if (rl) rl.innerHTML = '';
+  var ro = document.getElementById('revealOut'); if (ro) ro.innerHTML = '';
+
+  goStep(0);
+}
+
+</script>
+</body>
+</html>
